@@ -8,10 +8,24 @@
 </head>
 <body>
     <?php
+    require_once(dirname(__DIR__) . '/JsonCRUD.php');
+    require_once(__DIR__ . '/media_helpers.php');
+
     $id = $_POST['imdb_id'] ?? $_GET['imdb_id'] ?? '';
 
     if (!preg_match('/^tt\d{7,8}$/', $id)) {
         $id = '';
+    }
+
+    $movie = null;
+    if ($id !== '') {
+        $dataManager = new JsonCRUD(__DIR__ . '/db/movies.json');
+        foreach ($dataManager->read() as $item) {
+            if (($item['imdb_id'] ?? null) === $id) {
+                $movie = $item;
+                break;
+            }
+        }
     }
 
     $mediaTypes = [
@@ -30,18 +44,37 @@
     $mediaFile = null;
     $mediaExtension = null;
 
-    foreach (array_keys($mediaTypes) as $extension) {
-        $candidate = __DIR__ . '/media/' . $id . '.' . $extension;
-        if ($id !== '' && is_file($candidate)) {
-            $mediaFile = $candidate;
-            $mediaExtension = $extension;
-            break;
+    if (!empty($movie['media_filename'])) {
+        $mediaFile = resolveMediaPath(
+            $movie['media_filename'],
+            $movie['media_location'] ?? '',
+            __DIR__ . '/media'
+        );
+        if ($mediaFile !== null) {
+            $mediaExtension = strtolower(pathinfo($mediaFile, PATHINFO_EXTENSION));
+        }
+    } else {
+        foreach (array_keys($mediaTypes) as $extension) {
+            $candidate = __DIR__ . '/media/' . $id . '.' . $extension;
+            if ($id !== '' && is_file($candidate)) {
+                $mediaFile = $candidate;
+                $mediaExtension = $extension;
+                break;
+            }
         }
     }
 
-    $mediaUrl = $mediaFile
-        ? 'media/' . rawurlencode($id) . '.' . rawurlencode($mediaExtension)
-        : null;
+    $mediaUrl = null;
+    if ($mediaFile !== null) {
+        if (!empty($movie['media_filename'])) {
+            $mediaRelativePath = ($movie['media_location'] ?? '') === ''
+                ? $movie['media_filename']
+                : $movie['media_location'] . '/' . $movie['media_filename'];
+        } else {
+            $mediaRelativePath = $id . '.' . $mediaExtension;
+        }
+        $mediaUrl = 'media/' . implode('/', array_map('rawurlencode', explode('/', $mediaRelativePath)));
+    }
     ?>
 
     <a href="index.php" id="return-button">Return to movie selection</a>

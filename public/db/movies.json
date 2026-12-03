@@ -1,8 +1,19 @@
 [
     {
+        "Here will be a list of movies in JSON format. Each movie will have the following attributes: name, imdb_id, year, and id. The id is a unique identifier for each movie entry and will be added automatically.": ""
+    },
+    {
         "name": "Look Who's Back",
         "imdb_id": "tt4176826",
         "year": "2015",
         "id": "6b112e01755f8"
+    },
+    {
+        "name": "test",
+        "imdb_id": "tt28014327",
+        "year": "2026",
+        "media_filename": "Mayday 2026 1080p WEB-DL HEVC x265 5.1 BONE.mkv",
+        "media_location": "",
+        "id": "6b11d1545db8b"
     }
 ]
