@@ -15,7 +15,7 @@
         <input type="text" id="imdb_id" name="imdb_id" placeholder="tt0000000" required><br><br>
 
         <label for="year">Year:</label><br>
-        <input type="text" id="year" name="year" placeholder="2026" required><br><br>
+        <input type="text" id="year" name="year" placeholder="Insert Year" required><br><br>
 
         <button type="submit">Add Movie</button>
     </form>
