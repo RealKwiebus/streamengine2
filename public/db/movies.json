@@ -1,19 +1,35 @@
 [
     {
-        "Here will be a list of movies in JSON format. Each movie will have the following attributes: name, imdb_id, year, and id. The id is a unique identifier for each movie entry and will be added automatically.": ""
+        "Here will be a list of movies in JSON format. Each movie will have the following attributes: name, imdb_id, year, and id. The id is a unique identifier for each movie entry and will be added automatically.": "yes this bs is in this format cuz i can not add comments to json and dont want to make another file for this. this is just a comment and will not be parsed as a movie entry."
+    },
+    {
+        "name": "21 Jump Street",
+        "imdb_id": "tt1232829",
+        "year": "2012",
+        "media_filename": "21 Jump Street.mp4",
+        "media_location": "21 Jump Street (2012)",
+        "id": "6b1907c58bc29"
+    },
+    {
+        "name": "12 Monkeys",
+        "imdb_id": "tt5563454",
+        "year": "Unknown",
+        "media_filename": "12 Monkeys.mp4",
+        "media_location": "12 Monkeys (1995)",
+        "id": "6b1909a8bb4fb"
     },
     {
         "name": "Look Who's Back",
-        "imdb_id": "tt4176826",
         "year": "2015",
-        "id": "6b112e01755f8"
+        "media_filename": "Look.Whos.Back.2015.GERMAN.1080p.BluRay.AV1.Opus.5.1-RAV1NE.mkv",
+        "media_location": "",
+        "id": "6b1a7eada5441"
     },
     {
-        "name": "test",
-        "imdb_id": "tt28014327",
-        "year": "2026",
-        "media_filename": "Mayday 2026 1080p WEB-DL HEVC x265 5.1 BONE.mkv",
-        "media_location": "",
-        "id": "6b11d1545db8b"
+        "name": "Ant-Man",
+        "year": "2015",
+        "media_filename": "Ant-Man.mkv",
+        "media_location": "Ant-Man (2015) 1080p",
+        "id": "6b1a801e109d0"
     }
 ]

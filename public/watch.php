@@ -3,28 +3,26 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Media Player</title>
+    <title>Now playing - StreamEngine</title>
     <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="player-page">
     <?php
     require_once(dirname(__DIR__) . '/JsonCRUD.php');
     require_once(__DIR__ . '/media_helpers.php');
 
-    $id = $_POST['imdb_id'] ?? $_GET['imdb_id'] ?? '';
-
-    if (!preg_match('/^tt\d{7,8}$/', $id)) {
-        $id = '';
-    }
+    $movieId = trim($_POST['movie_id'] ?? $_GET['movie_id'] ?? '');
 
     $movie = null;
-    if ($id !== '') {
-        $dataManager = new JsonCRUD(__DIR__ . '/db/movies.json');
-        foreach ($dataManager->read() as $item) {
-            if (($item['imdb_id'] ?? null) === $id) {
-                $movie = $item;
-                break;
-            }
+    $dataManager = new JsonCRUD(__DIR__ . '/db/movies.json');
+    foreach ($dataManager->read() as $item) {
+        if (!isset($item['name'], $item['id'])) {
+            continue;
+        }
+
+        if ($movieId !== '' && ($item['id'] ?? '') === $movieId) {
+            $movie = $item;
+            break;
         }
     }
 
@@ -36,6 +34,7 @@
         'mkv' => 'video/x-matroska',
         'mov' => 'video/quicktime',
         'm4v' => 'video/x-m4v',
+        'avi' => 'video/x-msvideo',
         'mp3' => 'audio/mpeg',
         'wav' => 'audio/wav',
         'flac' => 'audio/flac'
@@ -43,6 +42,7 @@
 
     $mediaFile = null;
     $mediaExtension = null;
+    $mediaRelativePath = null;
 
     if (!empty($movie['media_filename'])) {
         $mediaFile = resolveMediaPath(
@@ -52,98 +52,172 @@
         );
         if ($mediaFile !== null) {
             $mediaExtension = strtolower(pathinfo($mediaFile, PATHINFO_EXTENSION));
+            $mediaRelativePath = ($movie['media_location'] ?? '') === ''
+                ? $movie['media_filename']
+                : $movie['media_location'] . '/' . $movie['media_filename'];
         }
-    } else {
-        foreach (array_keys($mediaTypes) as $extension) {
-            $candidate = __DIR__ . '/media/' . $id . '.' . $extension;
-            if ($id !== '' && is_file($candidate)) {
-                $mediaFile = $candidate;
-                $mediaExtension = $extension;
-                break;
-            }
+    } else if ($movie !== null && !empty($movie['media_filename'])) {
+        $mediaFile = resolveMediaPath(
+            $movie['media_filename'],
+            $movie['media_location'] ?? '',
+            __DIR__ . '/media'
+        );
+        if ($mediaFile !== null) {
+            $mediaExtension = strtolower(pathinfo($mediaFile, PATHINFO_EXTENSION));
+            $mediaRelativePath = ($movie['media_location'] ?? '') === ''
+                ? $movie['media_filename']
+                : $movie['media_location'] . '/' . $movie['media_filename'];
+        }
+    } else if ($movie !== null) {
+        $fallback = findMediaFileByMovieName(
+            $movie['name'],
+            __DIR__ . '/media',
+            array_keys($mediaTypes)
+        );
+
+        if ($fallback === null && !empty($movie['imdb_id'])) {
+            $fallback = findMediaFileByImdbId(
+                $movie['imdb_id'],
+                __DIR__ . '/media',
+                array_keys($mediaTypes)
+            );
+        }
+
+        if ($fallback !== null) {
+            $mediaFile = $fallback['path'];
+            $mediaExtension = $fallback['extension'];
+            $mediaRelativePath = $fallback['relative'];
         }
     }
 
     $mediaUrl = null;
-    if ($mediaFile !== null) {
-        if (!empty($movie['media_filename'])) {
-            $mediaRelativePath = ($movie['media_location'] ?? '') === ''
-                ? $movie['media_filename']
-                : $movie['media_location'] . '/' . $movie['media_filename'];
-        } else {
-            $mediaRelativePath = $id . '.' . $mediaExtension;
-        }
+    if ($mediaFile !== null && $mediaRelativePath !== null) {
         $mediaUrl = 'media/' . implode('/', array_map('rawurlencode', explode('/', $mediaRelativePath)));
+    }
+
+    $subtitles = $mediaRelativePath !== null
+        ? findSubtitleFiles(
+            $mediaRelativePath,
+            $movie['name'] ?? '',
+            __DIR__ . '/media',
+            $movie['subtitle_location'] ?? ''
+        )
+        : [];
+
+    $defaultSubtitleIndex = 0;
+    foreach ($subtitles as $subtitleIndex => $subtitle) {
+        if ($subtitle['code'] === 'en') {
+            $defaultSubtitleIndex = $subtitleIndex;
+            break;
+        }
     }
     ?>
 
-    <a href="index.php" id="return-button">Return to movie selection</a>
+    <main class="app-shell">
+        <header class="app-header">
+            <a class="brand" href="index.php"><span class="brand-mark" aria-hidden="true"></span>StreamEngine</a>
+            <nav class="app-nav" aria-label="Primary navigation">
+                <a href="index.php">Library</a>
+                <a href="youtube.php">YouTube</a>
+                <a class="nav-primary" href="admin.php">Add movie</a>
+            </nav>
+        </header>
 
-    <?php if ($mediaFile): ?>
-        <?php $isAudio = str_starts_with($mediaTypes[$mediaExtension], 'audio/'); ?>
-        <div id="player-container">
-            <?php if ($isAudio): ?>
-                <audio id="media-player" controls>
-                    <source src="<?php echo htmlspecialchars($mediaUrl, ENT_QUOTES, 'UTF-8'); ?>" type="<?php echo $mediaTypes[$mediaExtension]; ?>">
-                    Your browser does not support audio playback.
-                </audio>
-            <?php else: ?>
-                <video id="media-player" controls playsinline>
-                    <source src="<?php echo htmlspecialchars($mediaUrl, ENT_QUOTES, 'UTF-8'); ?>" type="<?php echo $mediaTypes[$mediaExtension]; ?>">
-                    Your browser does not support <?php echo htmlspecialchars($mediaExtension); ?> video playback.
-                </video>
-                <button id="fullscreen-button" type="button">Enter full screen</button>
-            <?php endif; ?>
-        </div>
+        <section class="player-stage" aria-label="Media player">
+            <?php if ($mediaFile): ?>
+                <?php $isAudio = str_starts_with($mediaTypes[$mediaExtension], 'audio/'); ?>
+                <div class="player-heading">
+                    <div>
+                        <h1><?php echo htmlspecialchars($movie['name'] ?? 'Now playing', ENT_QUOTES, 'UTF-8'); ?></h1>
+                        <p><?php echo htmlspecialchars($movie['year'] ?? 'Unknown', ENT_QUOTES, 'UTF-8'); ?></p>
+                    </div>
+                </div>
 
-        <?php if (!$isAudio): ?>
-            <script>
-                const media = document.getElementById('media-player');
-                const fullscreenButton = document.getElementById('fullscreen-button');
+                <div class="player-frame">
+                    <?php if ($isAudio): ?>
+                        <audio id="media-player" controls>
+                            <source src="<?php echo htmlspecialchars($mediaUrl, ENT_QUOTES, 'UTF-8'); ?>" type="<?php echo $mediaTypes[$mediaExtension]; ?>">
+                            Your browser does not support audio playback.
+                        </audio>
+                    <?php else: ?>
+                        <video id="media-player" controls playsinline>
+                            <source src="<?php echo htmlspecialchars($mediaUrl, ENT_QUOTES, 'UTF-8'); ?>" type="<?php echo $mediaTypes[$mediaExtension]; ?>">
+                            <?php foreach ($subtitles as $subtitleIndex => $subtitle): ?>
+                                <track
+                                    kind="subtitles"
+                                    src="subtitle.php?file=<?php echo rawurlencode($subtitle['relative']); ?>"
+                                    srclang="<?php echo htmlspecialchars($subtitle['code'], ENT_QUOTES, 'UTF-8'); ?>"
+                                    label="<?php echo htmlspecialchars($subtitle['label'], ENT_QUOTES, 'UTF-8'); ?>"
+                                    <?php echo $subtitleIndex === $defaultSubtitleIndex ? 'default' : ''; ?>
+                                >
+                            <?php endforeach; ?>
+                            Your browser does not support <?php echo htmlspecialchars($mediaExtension); ?> video playback.
+                        </video>
+                    <?php endif; ?>
+                </div>
 
-                function isFullscreen() {
-                    return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
-                }
+                <div class="player-actions">
+                    <a href="index.php" id="return-button" class="secondary-button">Return to library</a>
+                    <?php if (!$isAudio): ?>
+                        <button id="fullscreen-button" type="button">Enter full screen</button>
+                    <?php endif; ?>
+                </div>
 
-                function updateFullscreenButton() {
-                    fullscreenButton.textContent = isFullscreen()
-                        ? 'Exit full screen'
-                        : 'Enter full screen';
-                }
+                <?php if (!$isAudio): ?>
+                    <script>
+                        const media = document.getElementById('media-player');
+                        const fullscreenButton = document.getElementById('fullscreen-button');
 
-                fullscreenButton.addEventListener('click', async () => {
-                    try {
-                        if (isFullscreen()) {
-                            if (document.exitFullscreen) {
-                                await document.exitFullscreen();
-                            } else if (document.webkitExitFullscreen) {
-                                document.webkitExitFullscreen();
-                            }
-                        } else if (media.requestFullscreen) {
-                            await media.requestFullscreen();
-                        } else if (media.webkitRequestFullscreen) {
-                            media.webkitRequestFullscreen();
-                        } else if (media.webkitEnterFullscreen) {
-                            media.webkitEnterFullscreen();
-                        } else {
-                            alert('Full screen is not supported by this browser.');
+                        function isFullscreen() {
+                            return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
                         }
-                    } catch (error) {
-                        alert('Could not change full-screen mode.');
-                        console.error(error);
-                    }
 
-                    updateFullscreenButton();
-                });
+                        function updateFullscreenButton() {
+                            fullscreenButton.textContent = isFullscreen()
+                                ? 'Exit full screen'
+                                : 'Enter full screen';
+                        }
 
-                document.addEventListener('fullscreenchange', updateFullscreenButton);
-                document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
-                updateFullscreenButton();
-            </script>
-        <?php endif; ?>
-    <?php else: ?>
-        <p>No supported media file found for <strong><?php echo htmlspecialchars($id, ENT_QUOTES, 'UTF-8'); ?></strong>.</p>
-        <p>Use a file named <code><?php echo htmlspecialchars($id ?: 'tt1234567', ENT_QUOTES, 'UTF-8'); ?>.mp4</code>, <code>.webm</code>, <code>.mkv</code>, or another supported format in <code>public/media/</code>.</p>
-    <?php endif; ?>
+                        fullscreenButton.addEventListener('click', async () => {
+                            try {
+                                if (isFullscreen()) {
+                                    if (document.exitFullscreen) {
+                                        await document.exitFullscreen();
+                                    } else if (document.webkitExitFullscreen) {
+                                        document.webkitExitFullscreen();
+                                    }
+                                } else if (media.requestFullscreen) {
+                                    await media.requestFullscreen();
+                                } else if (media.webkitRequestFullscreen) {
+                                    media.webkitRequestFullscreen();
+                                } else if (media.webkitEnterFullscreen) {
+                                    media.webkitEnterFullscreen();
+                                } else {
+                                    alert('Full screen is not supported by this browser.');
+                                    console.warn('Browser does not support full screen.');
+                                }
+                            } catch (error) {
+                                alert('Could not change full-screen mode.');
+                                console.error(error);
+                            }
+
+                            updateFullscreenButton();
+                        });
+
+                        document.addEventListener('fullscreenchange', updateFullscreenButton);
+                        document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
+                        updateFullscreenButton();
+                    </script>
+                <?php endif; ?>
+            <?php else: ?>
+                <div class="empty-player">
+                    <h1>Media not found</h1>
+                    <p>No supported media file was found for <strong><?php echo htmlspecialchars($movie['name'] ?? 'this title', ENT_QUOTES, 'UTF-8'); ?></strong>.</p>
+                    <p>Place a matching file in <code>public/media/</code> or select an existing file when adding the movie.</p>
+                    <a href="index.php" id="return-button" class="secondary-button">Return to library</a>
+                </div>
+            <?php endif; ?>
+        </section>
+    </main>
 </body>
 </html>
