@@ -43,10 +43,6 @@ if ($imdbId !== '' && preg_match('/^tt\d{7,8}$/', $imdbId) !== 1) {
     showError('Enter a valid IMDb ID, such as tt1234567, or leave it empty.');
 }
 
-if ($year === '') {
-    $year = ' ';
-}
-
 $movie = [
     'name' => $name,
     'year' => $year

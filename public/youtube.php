@@ -148,9 +148,9 @@ if ($selectedVideo === null && count($videos) > 0) {
         <header class="app-header">
             <a class="brand" href="index.php"><span class="brand-mark" aria-hidden="true"></span>StreamEngine</a>
             <nav class="app-nav" aria-label="Primary navigation">
-                <a href="index.php">Library</a>
-                <a class="nav-primary" href="youtube.php">YouTube</a>
-                <a href="admin.php">Add movie</a>
+                <a class="nav-primary" href="index.php" style="width:72px;height:24px;text-align:center;">Library</a>
+                <a class="nav-primary" href="youtube.php"><img src="/requirements/YouTube-icon.svg" role="img" alt="YouTube" style="width:19px;height:19px;"></a>
+                <a class="nav-primary" href="admin.php" style="width:96px;height:24px;">Add movie</a>
             </nav>
         </header>
 
