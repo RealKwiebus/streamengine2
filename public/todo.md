@@ -4,9 +4,9 @@ Things todo:
 - Multiple file versions support
     - language versions
     - resolution versions
-#- Improve the css
+~~ Improve the css ~~
 - Improve loading speed of movies
 - Add support for updating movie db
 - Movie posters under movie names
-- Subtitles
-#- yt player
+__ Subtitles __
+~~ yt player ~~
